@@ -1,0 +1,146 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "verify_customer",
+      "description": "Verifies the caller's identity before any account or debt information may be disclosed. Must be called before the assistant states the loan, EMI amount, or overdue status. Never assume verification passed without a successful tool response.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "phone_number": {
+            "type": "string",
+            "description": "The dialed number in E.164 format, injected automatically by Vapi call metadata."
+          },
+          "claimed_name": {
+            "type": "string",
+            "description": "Full name the caller confirmed on the line, e.g. 'Rahul Sharma'."
+          },
+          "verification_code": {
+            "type": "string",
+            "description": "Last 4 digits of PAN, or date of birth (DD-MM-YYYY), as provided verbally by the caller."
+          },
+          "verification_method": {
+            "type": "string",
+            "enum": ["pan_last4", "dob"],
+            "description": "Which factor the caller supplied."
+          }
+        },
+        "required": ["phone_number", "claimed_name", "verification_code", "verification_method"]
+      }
+    },
+"server": { "url": "https://publisher-recorded-reach-reason.trycloudflare.com/tools/verify_customer" }  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_account_details",
+      "description": "Retrieves overdue amount, due date, days past due, and account status for an ALREADY-VERIFIED customer. Must only be called after verify_customer has returned status='verified' in this call.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "description": "Internal customer/account ID returned by verify_customer."
+          }
+        },
+        "required": ["customer_id"]
+      }
+    },
+"server": { "url": "https://publisher-recorded-reach-reason.trycloudflare.com/tools/get_account_details" }  },
+  {
+    "type": "function",
+    "function": {
+      "name": "log_promise_to_pay",
+      "description": "Records a Promise-to-Pay commitment after the customer verbally commits to a date and amount. Call this once, immediately after the customer confirms, before offering to send a payment link.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "customer_id": { "type": "string" },
+          "ptp_date": {
+            "type": "string",
+            "description": "ISO-8601 date, e.g. 2026-08-15."
+          },
+          "ptp_amount": {
+            "type": "number",
+            "description": "Amount in INR the customer committed to pay. May be full or partial."
+          },
+          "channel_preference": {
+            "type": "string",
+            "enum": ["sms", "whatsapp", "email"],
+            "description": "Where the customer wants the payment link sent."
+          }
+        },
+        "required": ["customer_id", "ptp_date", "ptp_amount", "channel_preference"]
+      }
+    },
+    "server": { "url": "https://publisher-recorded-reach-reason.trycloudflare.com/tools/log_promise_to_pay" }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "send_payment_link",
+      "description": "Dispatches a secure payment link to the customer's preferred channel after a Promise-to-Pay is logged. Must not be called before log_promise_to_pay succeeds.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "customer_id": { "type": "string" },
+          "amount": { "type": "number" },
+          "channel": { "type": "string", "enum": ["sms", "whatsapp", "email"] }
+        },
+        "required": ["customer_id", "amount", "channel"]
+      }
+    },
+"server": { "url": "https://publisher-recorded-reach-reason.trycloudflare.com/tools/send_payment_link" }  },
+  {
+    "type": "function",
+    "function": {
+      "name": "escalate_to_agent",
+      "description": "Hands off the call to a human agent queue. Use for hardship claims requiring negotiation beyond the bot's authority, amount disputes, repeated abusive behaviour after one warning, or explicit customer request for a human.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "customer_id": { "type": "string" },
+          "reason": {
+            "type": "string",
+            "enum": ["hardship", "dispute", "abusive_caller", "customer_requested_human", "other"]
+          },
+          "notes": { "type": "string", "description": "Short free-text context for the human agent." }
+        },
+        "required": ["customer_id", "reason"]
+      }
+    },
+    "server": { "url": "https://publisher-recorded-reach-reason.trycloudflare.com/tools/escalate_to_agent" }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "mark_disposition",
+      "description": "Logs the final outcome of the call. Must be called exactly once, at the end of every call, regardless of outcome (including failed auth, DNC, wrong number, no input, or hangup).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "description": "May be null/unknown if verification never succeeded."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PTP_COLLECTED",
+              "ALREADY_PAID",
+              "HARDSHIP_ESCALATED",
+              "DISPUTE_ESCALATED",
+              "WRONG_NUMBER",
+              "DO_NOT_CALL",
+              "AUTH_FAILED",
+              "NO_INPUT",
+              "ABUSIVE_TERMINATED",
+              "CALLBACK_REQUESTED"
+            ]
+          },
+          "notes": { "type": "string" }
+        },
+        "required": ["status"]
+      }
+    },
+"server": { "url": "https://publisher-recorded-reach-reason.trycloudflare.com/tools/mark_disposition" }  }
+]
